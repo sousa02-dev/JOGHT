@@ -1,0 +1,188 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Aventura Mágica no Jardim</title>
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html, body {
+    width:100%;
+    height:100%;
+    background: linear-gradient(#7ec850, #4b8f2f);
+    overflow:hidden;
+    font-family: Arial, sans-serif;
+}
+
+/* START */
+#start-screen {
+    position:absolute;
+    inset:0;
+    background: linear-gradient(#9be15d, #00e3ae);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    z-index:10;
+    color:#fff;
+    text-align:center;
+}
+
+#btnStart {
+    font-size:22px;
+    padding:14px 30px;
+    border:none;
+    background:#ffda44;
+    border-radius:12px;
+    cursor:pointer;
+}
+
+/* HUD */
+#hud {
+    position:absolute;
+    top:10px;
+    left:10px;
+    color:#fff;
+    z-index:5;
+    font-size:16px;
+}
+
+/* BOARD */
+#game {
+    display:grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap:6px;
+    width:90vmin;
+    height:90vmin;
+    margin:auto;
+    margin-top:70px;
+}
+
+/* TILE */
+.tile {
+    background: radial-gradient(circle at top, #fff, #ddd);
+    border-radius:14px;
+    font-size:32px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    box-shadow: inset 0 0 6px rgba(0,0,0,.3);
+}
+
+.match { animation: pop .3s; }
+
+@keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.4); }
+    100% { transform: scale(1); }
+}
+</style>
+</head>
+
+<body>
+
+<div id="start-screen">
+    <h1>🌸 Aventura Mágica no Jardim 🌸</h1>
+    <p>Ajude o 🐶 a escapar da ilha mágica!</p>
+    <button id="btnStart">▶ INICIAR</button>
+</div>
+
+<div id="hud">
+    🐶 Pontos: <b id="score">0</b> | Nível: <b id="level">1</b>
+</div>
+
+<div id="game"></div>
+
+<script>
+/* FULLSCREEN */
+function enterFullscreen() {
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+}
+
+/* CONFIG */
+const size = 8;
+const symbols = ["🍎","🍋","🍇","🍓","🍀","💧","🌸"];
+let board = [], selected = null, score = 0, level = 1;
+
+const game = document.getElementById("game");
+const scoreEl = document.getElementById("score");
+const levelEl = document.getElementById("level");
+
+/* START (CORRIGIDO) */
+const btnStart = document.getElementById("btnStart");
+const startScreen = document.getElementById("start-screen");
+
+btnStart.addEventListener("click", () => {
+    enterFullscreen();
+    startScreen.style.display = "none";
+    initBoard();
+});
+
+/* BOARD */
+function initBoard() {
+    game.innerHTML = "";
+    board = [];
+    for (let i = 0; i < size * size; i++) {
+        const t = document.createElement("div");
+        t.className = "tile";
+        t.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+        t.onclick = () => selectTile(t);
+        board.push(t);
+        game.appendChild(t);
+    }
+}
+
+/* SELECT */
+function selectTile(tile) {
+    if (!selected) {
+        selected = tile;
+        tile.style.outline = "3px solid red";
+    } else {
+        [selected.textContent, tile.textContent] =
+        [tile.textContent, selected.textContent];
+        selected.style.outline = "";
+        selected = null;
+        checkMatches();
+    }
+}
+
+/* MATCH */
+function checkMatches() {
+    let found = false;
+    for (let r=0;r<size;r++){
+        for (let c=0;c<size-2;c++){
+            let i=r*size+c;
+            let s=board[i].textContent;
+            if(s && s===board[i+1].textContent && s===board[i+2].textContent){
+                [i,i+1,i+2].forEach(x=>{
+                    board[x].textContent="";
+                    board[x].classList.add("match");
+                });
+                score+=150;
+                scoreEl.textContent=score;
+                found=true;
+            }
+        }
+    }
+    if(found) setTimeout(refill,300);
+}
+
+/* REFILL */
+function refill(){
+    board.forEach(t=>{
+        if(t.textContent===""){
+            t.className="tile";
+            t.textContent=symbols[Math.floor(Math.random()*symbols.length)];
+        }
+    });
+}
+</script>
+
+</body>
+</html>

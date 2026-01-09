@@ -1,0 +1,166 @@
+﻿<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Kernel Fix - 8-Bit</title>
+    <style>
+        body { 
+            background: #050505; 
+            color: #00ff00; 
+            font-family: 'Courier New', monospace; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            height: 100vh; 
+            margin: 0; 
+            overflow: hidden;
+        }
+        canvas { 
+            border: 4px solid #333; 
+            image-rendering: pixelated; 
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.1);
+        }
+        .stats { margin-bottom: 10px; font-size: 18px; text-transform: uppercase; }
+        .instructions { margin-top: 10px; color: #888; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+    <div class="stats">Dados Coletados: <span id="score">0</span>/5</div>
+    <canvas id="game" width="400" height="400"></canvas>
+    <div class="instructions">Use as SETAS do teclado para navegar no Kernel</div>
+
+<script>
+// O seu código original foi encapsulado em um array de caracteres para evitar erros de sintaxe
+const kernelInput = `xØ¢ÿš© ­ û© © © ¢©…©…¨‘ÈÐûÆÊÐö¢½ÝD€Ð èàÐóð.YAMAMO¢©èÐú ¢‘ “ ´‘© …µ¢½D€èàÐõ©…&  ¡© © …I©…H©ÿþ…	…Æ…
+…………,…*……G@…‰…â…ã…ä…À…©…»…Ã…3…………@…A…Å©…©…[ E©J©…(­ û©´ ¥ðüL€`;
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+const TILE_SIZE = 40;
+const GRID = 10;
+let score = 0;
+
+// Transformar o kernel em lógica de mapa
+const map = [];
+const dataValues = Array.from(kernelInput).map(c => c.charCodeAt(0));
+
+// Geração do Mapa baseada nos bytes do usuário
+for (let y = 0; y < GRID; y++) {
+    map[y] = [];
+    for (let x = 0; x < GRID; x++) {
+        if (x === 0 || x === GRID - 1 || y === 0 || y === GRID - 1) {
+            map[y][x] = 1; // Paredes externas
+        } else {
+            let val = dataValues[(y * GRID + x) % dataValues.length];
+            map[y][x] = (val % 5 === 0) ? 1 : 0; // Paredes internas baseadas no código
+        }
+    }
+}
+
+// Jogador e Objetivos
+const player = { x: 1, y: 1 };
+const goals = [];
+// Garante que o spawn e a saída estão livres
+map[1][1] = 0; 
+map[8][8] = 0;
+
+// Distribui itens de "dados" pelo mapa
+for (let i = 0; i < 5; i++) {
+    let gx, gy;
+    do {
+        gx = Math.floor(Math.random() * (GRID - 2)) + 1;
+        gy = Math.floor(Math.random() * (GRID - 2)) + 1;
+    } while (map[gy][gx] !== 0);
+    goals.push({ x: gx, y: gy, collected: false });
+}
+
+function draw() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let y = 0; y < GRID; y++) {
+        for (let x = 0; x < GRID; x++) {
+            if (map[y][x] === 1) {
+                // Parede estilo 8-bit (verde escuro)
+                ctx.fillStyle = "#004400";
+                ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                ctx.strokeStyle = "#00ff00";
+                ctx.strokeRect(x * TILE_SIZE + 2, y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            } else {
+                // Chão (grid sutil)
+                ctx.strokeStyle = "#111";
+                ctx.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
+        }
+    }
+
+    // Saída (Portal fúcsia)
+    ctx.fillStyle = "#ff00ff";
+    ctx.fillRect(8 * TILE_SIZE + 10, 8 * TILE_SIZE + 10, 20, 20);
+
+    // Itens (Chips amarelos)
+    goals.forEach(g => {
+        if (!g.collected) {
+            ctx.fillStyle = "#ffff00";
+            ctx.fillRect(g.x * TILE_SIZE + 15, g.y * TILE_SIZE + 15, 10, 10);
+        }
+    });
+
+    // Player (Bloco verde brilhante)
+    ctx.fillStyle = "#00ff00";
+    ctx.fillRect(player.x * TILE_SIZE + 8, player.y * TILE_SIZE + 8, 24, 24);
+    // Olhos do player
+    ctx.fillStyle = "#000";
+    ctx.fillRect(player.x * TILE_SIZE + 12, player.y * TILE_SIZE + 14, 4, 4);
+    ctx.fillRect(player.x * TILE_SIZE + 22, player.y * TILE_SIZE + 14, 4, 4);
+}
+
+function move(dx, dy) {
+    let nextX = player.x + dx;
+    let nextY = player.y + dy;
+
+    if (map[nextY][nextX] === 0) {
+        player.x = nextX;
+        player.y = nextY;
+
+        // Verificar coleta
+        goals.forEach(g => {
+            if (g.x === player.x && g.y === player.y && !g.collected) {
+                g.collected = true;
+                score++;
+                scoreEl.innerText = score;
+            }
+        });
+
+        // Verificar Vitória na Saída
+        if (player.x === 8 && player.y === 8) {
+            if (score >= 5) {
+                alert("ACESSO CONCEDIDO! Você decodificou o Kernel.");
+                location.reload();
+            } else {
+                alert("ACESSO NEGADO: Colete todos os fragmentos de dados primeiro.");
+            }
+        }
+    }
+    draw();
+}
+
+window.addEventListener('keydown', (e) => {
+    switch(e.key) {
+        case 'ArrowUp': move(0, -1); break;
+        case 'ArrowDown': move(0, 1); break;
+        case 'ArrowLeft': move(-1, 0); break;
+        case 'ArrowRight': move(1, 0); break;
+    }
+});
+
+// Iniciar
+draw();
+</script>
+</body>
+</html>
